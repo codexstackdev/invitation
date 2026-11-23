@@ -610,7 +610,7 @@ function EntouragePage() {
     { role: "Veil", names: "Mr. Vincent Pace & Mrs. Maricar Pace" },
     {
       role: "Cord",
-      names: "Mr. Ceferino Miravalles IV & Mrs. Mechie Miravalles",
+      names: "Mr. Ceferino Miravalles IV & Mrs. Menchie Miravalles",
     },
   ];
   return (
