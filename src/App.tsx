@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import pic1 from "./assets/pic1.jpg";
@@ -30,6 +30,12 @@ type DonationDetails = {
   accountNumber?: string;
   qrImage?: string;
   donationUrl?: string;
+};
+type LightboxImage = {
+  src: string;
+  alt: string;
+  title: string;
+  hint?: string;
 };
 
 const navItems: readonly NavItem[] = [
@@ -68,6 +74,7 @@ const sponsorColumns: readonly (readonly string[])[] = [
     "Mr. Marcus Siana",
     "Mr. Roberto Duarez Sr.",
     "Mr. Johnny Gumagda",
+    "Mr. Jeramil Bayking",
     "Mrs. Charito Caramat",
   ],
   [
@@ -127,20 +134,21 @@ const attirePalette: readonly PaletteColor[] = [
 const movieGift: MovieGiftConfig = {
   title: "A Little Movie Gift",
   dedication: "Settle in, press play, and enjoy this little gift from us.",
-  source:
-  `${import.meta.env.VITE_API}11036?autoplay=true&controls=false&quality=1080&color=%23c5a77b&subtitle=english`
+  source: `${import.meta.env.VITE_API}11036?autoplay=true&controls=false&quality=1080&color=%23c5a77b&subtitle=english`,
 };
 
 const movieGifts: readonly MovieGiftConfig[] = [
   movieGift,
   {
     title: "Movie Gift 2",
-    dedication: "Thank you for sharing in our special day! Just like the beautiful love story in this film, we are so excited for our next big adventure. Cozy up and enjoy this movie night on us!",
+    dedication:
+      "Thank you for sharing in our special day! Just like the beautiful love story in this film, we are so excited for our next big adventure. Cozy up and enjoy this movie night on us!",
     source: `${import.meta.env.VITE_API}976573?autoplay=true&controls=false&quality=1080&color=%23c5a77b&subtitle=english`,
   },
   {
     title: "Movie Gift 3",
-    dedication: "We are so grateful to celebrate our happily ever after with you. Pop some popcorn, get cozy, and enjoy this magical love story as a little thank you from us!",
+    dedication:
+      "We are so grateful to celebrate our happily ever after with you. Pop some popcorn, get cozy, and enjoy this magical love story as a little thank you from us!",
     source: `${import.meta.env.VITE_API}38757?autoplay=true&controls=false&quality=1080&color=%23c5a77b&subtitle=english`,
   },
 ];
@@ -237,12 +245,210 @@ function NameList({ names, className = "" }: NameListProps) {
   );
 }
 
+function ImageLightbox({
+  image,
+  onClose,
+}: {
+  image: LightboxImage | null;
+  onClose: () => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setDragging(false);
+  }, [image]);
+
+  useEffect(() => {
+    if (!image) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "+" || e.key === "=") {
+        setZoom((z) => Math.min(4, Number((z + 0.5).toFixed(2))));
+      }
+      if (e.key === "-") {
+        setZoom((z) => {
+          const next = Math.max(1, Number((z - 0.5).toFixed(2)));
+          if (next === 1) setPan({ x: 0, y: 0 });
+          return next;
+        });
+      }
+      if (e.key === "0") {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [image, onClose]);
+
+  const updateZoom = (nextZoom: number) => {
+    const clamped = Math.min(4, Math.max(1, Number(nextZoom.toFixed(2))));
+    setZoom(clamped);
+    if (clamped === 1) {
+      setPan({ x: 0, y: 0 });
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.35 : -0.35;
+    updateZoom(zoom + delta);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging || zoom <= 1) return;
+    setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+  };
+
+  const handlePointerUp = () => {
+    setDragging(false);
+  };
+
+  const handleImageClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (dragging) return;
+    if (zoom > 1) {
+      updateZoom(1);
+    } else {
+      updateZoom(2);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {image && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label={image.title}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          onClick={onClose}
+          onWheel={handleWheel}
+          className="fixed inset-0 z-50 flex flex-col justify-between bg-[#141b17]/92 p-4 text-[#f8f7ef] backdrop-blur-md sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center justify-between gap-4 border-b border-[#f8f7ef]/15 pb-3"
+          >
+            <div>
+              <p className="font-serif text-lg italic text-[#f8f7ef]">
+                {image.title}
+              </p>
+              {image.hint && (
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#c8bfa3]">
+                  {image.hint}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => updateZoom(zoom - 0.5)}
+                disabled={zoom <= 1}
+                aria-label="Zoom out"
+                className="flex h-9 w-9 items-center justify-center border border-[#f8f7ef]/25 bg-[#f8f7ef]/10 text-sm transition hover:bg-[#f8f7ef]/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                −
+              </button>
+              <span className="min-w-13 text-center text-xs font-medium tracking-wider text-[#e6dec6]">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => updateZoom(zoom + 0.5)}
+                disabled={zoom >= 4}
+                aria-label="Zoom in"
+                className="flex h-9 w-9 items-center justify-center border border-[#f8f7ef]/25 bg-[#f8f7ef]/10 text-sm transition hover:bg-[#f8f7ef]/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                +
+              </button>
+              {zoom > 1 && (
+                <button
+                  type="button"
+                  onClick={() => updateZoom(1)}
+                  className="hidden h-9 border border-[#f8f7ef]/25 bg-[#f8f7ef]/10 px-3 text-[10px] uppercase tracking-[0.18em] transition hover:bg-[#f8f7ef]/20 sm:inline-flex sm:items-center"
+                >
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close full-screen image"
+                className="ml-1 flex h-9 w-9 items-center justify-center border border-[#f8f7ef]/25 bg-[#f8f7ef]/10 text-base transition hover:bg-[#f8f7ef]/25"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden select-none touch-none"
+          >
+            <motion.img
+              src={image.src}
+              alt={image.alt}
+              onClick={handleImageClick}
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{
+                scale: zoom,
+                x: pan.x,
+                y: pan.y,
+                opacity: 1,
+              }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              transition={
+                dragging
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 280, damping: 28 }
+              }
+              draggable={false}
+              style={{
+                cursor:
+                  zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
+              }}
+              className="max-h-[82vh] max-w-[92vw] object-contain shadow-2xl"
+            />
+          </div>
+
+          <p className="pt-2 text-center text-[10px] uppercase tracking-[0.2em] text-[#c8bfa3]">
+            {zoom > 1
+              ? "Drag to pan · Click image to reset · Esc to close"
+              : "Click image or scroll to zoom · Esc to close"}
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 type PhotoPlaceholderProps = {
   title: string;
   hint: string;
   src?: string;
   alt?: string;
   className?: string;
+  onSelectImage?: (img: LightboxImage) => void;
 };
 
 function PhotoPlaceholder({
@@ -251,8 +457,17 @@ function PhotoPlaceholder({
   src,
   alt = title,
   className = "",
+  onSelectImage,
 }: PhotoPlaceholderProps) {
   const reduceMotion = useReducedMotion() ?? false;
+  const clickable = Boolean(src && onSelectImage);
+
+  const handleOpen = () => {
+    if (src && onSelectImage) {
+      onSelectImage({ src, alt, title, hint });
+    }
+  };
+
   return (
     <motion.figure
       initial={reduceMotion ? false : { opacity: 0, y: 18 }}
@@ -260,17 +475,43 @@ function PhotoPlaceholder({
       viewport={{ once: true, amount: 0.2 }}
       whileHover={reduceMotion ? undefined : { y: -4 }}
       transition={{ duration: reduceMotion ? 0 : 0.55, ease }}
-      className={`group relative isolate grid place-items-center overflow-hidden border border-[#b9ad8a] bg-[#dfe6d9] ${className}`}
+      onClick={clickable ? handleOpen : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleOpen();
+              }
+            }
+          : undefined
+      }
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      aria-label={clickable ? `View ${title} full screen` : undefined}
+      className={`group relative isolate grid place-items-center overflow-hidden border border-[#b9ad8a] bg-[#dfe6d9] ${
+        clickable
+          ? "cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#aa9258] focus:ring-offset-2"
+          : ""
+      } ${className}`}
     >
       {src ? (
-        <motion.img
-          src={src}
-          alt={alt}
-          initial={reduceMotion ? false : { scale: 1.04 }}
-          whileInView={{ scale: 1 }}
-          transition={{ duration: 0.8, ease }}
-          className="absolute inset-0 h-full pointer-events-none w-full object-cover object-center"
-        />
+        <>
+          <motion.img
+            src={src}
+            alt={alt}
+            initial={reduceMotion ? false : { scale: 1.04 }}
+            whileInView={{ scale: 1 }}
+            transition={{ duration: 0.8, ease }}
+            className="absolute inset-0 h-full w-full pointer-events-none object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#f8f7ef]/60 bg-[#1c2821]/70 text-xs text-[#f8f7ef] opacity-85 backdrop-blur-xs transition group-hover:scale-105 group-hover:opacity-100"
+          >
+            ⤢
+          </span>
+        </>
       ) : (
         <div
           role="img"
@@ -343,9 +584,11 @@ function Rule({ className = "" }: { className?: string }) {
 function InvitationPage({
   reduceMotion,
   onMovieClick,
+  onSelectImage,
 }: {
   reduceMotion: boolean;
   onMovieClick: () => void;
+  onSelectImage: (img: LightboxImage) => void;
 }) {
   return (
     <motion.div
@@ -413,12 +656,14 @@ function InvitationPage({
               hint="Groom portrait"
               className="aspect-3/4 w-full"
               src={man}
+              onSelectImage={onSelectImage}
             />
             <PhotoPlaceholder
               title="Toni Marie"
               hint="Bride portrait"
               className="aspect-3/4 w-full"
               src={girl}
+              onSelectImage={onSelectImage}
             />
           </div>
           <div className="grid gap-4 px-3 pb-3 pt-5 sm:grid-cols-2 sm:px-5 sm:pb-4">
@@ -472,24 +717,28 @@ function InvitationPage({
             hint="Couple moment · 01"
             className="aspect-4/3 w-full"
             src={pic1}
+            onSelectImage={onSelectImage}
           />
           <PhotoPlaceholder
             title="A day to remember"
             hint="Couple moment · 02"
             className="aspect-4/3 w-full"
             src={pic2}
+            onSelectImage={onSelectImage}
           />
           <PhotoPlaceholder
             title="Us, together"
             hint="Couple moment · 03"
             className="aspect-4/3 w-full"
             src={pic3}
+            onSelectImage={onSelectImage}
           />
           <PhotoPlaceholder
             title="Another favorite memory"
             hint="Couple moment · 04"
             className="aspect-4/3 w-full"
             src={pic4}
+            onSelectImage={onSelectImage}
           />
         </div>
       </motion.section>
@@ -606,7 +855,7 @@ function FamiliesPage() {
 
 function EntouragePage() {
   const secondary: readonly RolePair[] = [
-    { role: "Candle", names: "Mr. Jester De Pedro & Mrs. Sharilyn De Pedro" },
+    { role: "Candle", names: "Mr. Jason Canieso & Mrs. Rica Bolivar" },
     { role: "Veil", names: "Mr. Vincent Pace & Mrs. Maricar Pace" },
     {
       role: "Cord",
@@ -737,7 +986,11 @@ function EntouragePage() {
   );
 }
 
-function DetailsPage() {
+function DetailsPage({
+  onSelectImage,
+}: {
+  onSelectImage: (img: LightboxImage) => void;
+}) {
   return (
     <motion.div
       variants={stagger}
@@ -756,7 +1009,10 @@ function DetailsPage() {
           <p className="font-serif text-lg italic leading-relaxed text-[#778170]">
             We can't wait to celebrate this beginning with you.
           </p>
-          <a href="#donation-details" className="mt-3 inline-flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.17em] text-[#8b794d] underline decoration-[#b9a66f]/60 underline-offset-4 hover:text-[#405747] focus:outline-none focus:ring-2 focus:ring-[#aa9258] focus:ring-offset-2">
+          <a
+            href="#donation-details"
+            className="mt-3 inline-flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.17em] text-[#8b794d] underline decoration-[#b9a66f]/60 underline-offset-4 hover:text-[#405747] focus:outline-none focus:ring-2 focus:ring-[#aa9258] focus:ring-offset-2"
+          >
             Jump to donation details <span aria-hidden="true">↓</span>
           </a>
         </div>
@@ -771,7 +1027,8 @@ function DetailsPage() {
             title="San Diego Pro-Cathedral Parish"
             hint="Ceremony venue"
             className="aspect-video w-full"
-            src={"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTh5NNJCJ4klq775q3MBDt3hnslpvaP1sFof_nPzNKmQQG4VoBaN0q9QZw&s=10"}
+            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTh5NNJCJ4klq775q3MBDt3hnslpvaP1sFof_nPzNKmQQG4VoBaN0q9QZw&s=10"
+            onSelectImage={onSelectImage}
           />
           <p className="text-[9px] font-semibold uppercase tracking-[0.19em] text-[#8d815d]">
             Ceremony venue
@@ -782,7 +1039,8 @@ function DetailsPage() {
             title="Carmencita Hall"
             hint="Reception · Baldivia, Silay City"
             className="aspect-video w-full"
-            src={"https://pix10.agoda.net/hotelImages/27855412/-1/d34759f19ce94c2829b3decc829511e4.jpg?ca=21&ce=0&s=800x600"}
+            src="https://pix10.agoda.net/hotelImages/27855412/-1/d34759f19ce94c2829b3decc829511e4.jpg?ca=21&ce=0&s=800x600"
+            onSelectImage={onSelectImage}
           />
           <p className="text-[9px] font-semibold uppercase tracking-[0.19em] text-[#8d815d]">
             Reception venue
@@ -881,41 +1139,103 @@ function DetailsPage() {
             <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#9a8450]">
               03 / Optional giving
             </p>
-            <h3 id="donation-heading" className="mt-3 font-serif text-3xl italic text-[#405747]">
+            <h3
+              id="donation-heading"
+              className="mt-3 font-serif text-3xl italic text-[#405747]"
+            >
               A Gift for Our Future
             </h3>
             <p className="mt-4 max-w-2xl font-serif text-base leading-8 text-[#59675a]">
-              Your presence is the greatest gift. If you would also like to contribute toward our new beginning, we would receive it with heartfelt gratitude. Please know that a gift is entirely optional.
+              Your presence is the greatest gift. If you would also like to
+              contribute toward our new beginning, we would receive it with
+              heartfelt gratitude. Please know that a gift is entirely optional.
             </p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <div className="border border-[#ded7c5] bg-[#faf9f3] p-4">
-                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">Payment method</p>
-                <p className="mt-2 font-serif text-lg text-[#405747]">{donationDetails.paymentMethod || "Add bank or e-wallet"}</p>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">
+                  Payment method
+                </p>
+                <p className="mt-2 font-serif text-lg text-[#405747]">
+                  {donationDetails.paymentMethod || "Add bank or e-wallet"}
+                </p>
               </div>
               <div className="border border-[#ded7c5] bg-[#faf9f3] p-4">
-                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">Account name</p>
-                <p className="mt-2 font-serif text-lg text-[#405747]">{donationDetails.accountName || "Add account name"}</p>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">
+                  Account name
+                </p>
+                <p className="mt-2 font-serif text-lg text-[#405747]">
+                  {donationDetails.accountName || "Add account name"}
+                </p>
               </div>
               <div className="border border-[#ded7c5] bg-[#faf9f3] p-4 sm:col-span-2">
-                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">Account / reference number</p>
-                <p className="mt-2 font-serif text-lg text-[#405747]">{donationDetails.accountNumber || "Add account or reference details"}</p>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">
+                  Account / reference number
+                </p>
+                <p className="mt-2 font-serif text-lg text-[#405747]">
+                  {donationDetails.accountNumber ||
+                    "Add account or reference details"}
+                </p>
               </div>
             </div>
             {donationDetails.donationUrl && (
-              <a href={donationDetails.donationUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#aa9258] px-5 font-serif text-lg text-[#56644d] transition hover:bg-[#e9e5d5] focus:outline-none focus:ring-2 focus:ring-[#aa9258] focus:ring-offset-2">
-                Send a gift <span className="ml-3 text-sm" aria-hidden="true">↗</span>
+              <a
+                href={donationDetails.donationUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex min-h-12 items-center justify-center border border-[#aa9258] px-5 font-serif text-lg text-[#56644d] transition hover:bg-[#e9e5d5] focus:outline-none focus:ring-2 focus:ring-[#aa9258] focus:ring-offset-2"
+              >
+                Send a gift{" "}
+                <span className="ml-3 text-sm" aria-hidden="true">
+                  ↗
+                </span>
               </a>
             )}
           </div>
           <div className="mx-auto w-full max-w-55 border border-[#ded7c5] bg-[#faf9f3] p-3 text-center">
             <div className="flex aspect-square items-center justify-center overflow-hidden border border-dashed border-[#b9a66f] bg-[#f0efe5]">
               {donationDetails.qrImage ? (
-                <img src={donationDetails.qrImage} alt="Donation QR code" className="h-full w-full object-cover pointer-events-none p-2" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectImage({
+                      src: donationDetails.qrImage!,
+                      alt: "Donation QR code",
+                      title: `${donationDetails.paymentMethod ?? "Donation"} QR Code`,
+                      hint: "Optional wedding contribution",
+                    })
+                  }
+                  aria-label="Zoom in on donation QR code"
+                  className="group relative h-full w-full cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#aa9258]"
+                >
+                  <img
+                    src={donationDetails.qrImage}
+                    alt="Donation QR code"
+                    className="h-full w-full object-cover pointer-events-none p-2 transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#f8f7ef]/60 bg-[#1c2821]/70 text-[11px] text-[#f8f7ef] opacity-85 transition group-hover:opacity-100"
+                  >
+                    ⤢
+                  </span>
+                </button>
               ) : (
-                <div className="px-4"><span className="mx-auto flex h-12 w-12 items-center justify-center border border-[#b9a66f] text-2xl text-[#9a8450]" aria-hidden="true">▦</span><p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.17em] text-[#827b5e]">Add donation QR image</p></div>
+                <div className="px-4">
+                  <span
+                    className="mx-auto flex h-12 w-12 items-center justify-center border border-[#b9a66f] text-2xl text-[#9a8450]"
+                    aria-hidden="true"
+                  >
+                    ▦
+                  </span>
+                  <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.17em] text-[#827b5e]">
+                    Add donation QR image
+                  </p>
+                </div>
               )}
             </div>
-            <p className="mt-3 text-[8px] uppercase tracking-[0.16em] text-[#8c8977]">Optional wedding contribution</p>
+            <p className="mt-3 text-[8px] uppercase tracking-[0.16em] text-[#8c8977]">
+              Optional wedding contribution
+            </p>
           </div>
         </div>
       </motion.section>
@@ -1000,11 +1320,24 @@ function MovieGiftPage() {
               />
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_42%,rgba(114,132,99,0.35),transparent_58%),linear-gradient(145deg,#233229,#101813_70%)] px-5 text-center">
-                <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#c1aa6e]/60 text-[#d4bd7c]" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7" fill="currentColor"><path d="M7 4.8c0-.78.86-1.26 1.53-.85l10.1 6.2a1 1 0 0 1 0 1.7l-10.1 6.2A1 1 0 0 1 7 17.2V4.8Z"/></svg>
+                <span
+                  className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#c1aa6e]/60 text-[#d4bd7c]"
+                  aria-hidden="true"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="ml-1 h-7 w-7"
+                    fill="currentColor"
+                  >
+                    <path d="M7 4.8c0-.78.86-1.26 1.53-.85l10.1 6.2a1 1 0 0 1 0 1.7l-10.1 6.2A1 1 0 0 1 7 17.2V4.8Z" />
+                  </svg>
                 </span>
-                <p className="font-serif text-2xl italic text-[#f3f0e4]">{selectedGift.title}</p>
-                <p className="mt-3 text-[9px] font-medium uppercase tracking-[0.2em] text-[#c6b77f]">Add a movie source to this gift slot</p>
+                <p className="font-serif text-2xl italic text-[#f3f0e4]">
+                  {selectedGift.title}
+                </p>
+                <p className="mt-3 text-[9px] font-medium uppercase tracking-[0.2em] text-[#c6b77f]">
+                  Add a movie source to this gift slot
+                </p>
               </div>
             )}
           </div>
@@ -1027,13 +1360,26 @@ function MovieGiftPage() {
         </div>
       </motion.div>
 
-      <motion.section variants={rise} className="mx-auto max-w-4xl" aria-labelledby="movie-selection-heading">
+      <motion.section
+        variants={rise}
+        className="mx-auto max-w-4xl"
+        aria-labelledby="movie-selection-heading"
+      >
         <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#9a8450]">Choose your gift</p>
-            <h3 id="movie-selection-heading" className="mt-2 font-serif text-2xl italic text-[#405747]">Select a movie</h3>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#9a8450]">
+              Choose your gift
+            </p>
+            <h3
+              id="movie-selection-heading"
+              className="mt-2 font-serif text-2xl italic text-[#405747]"
+            >
+              Select a movie
+            </h3>
           </div>
-          <p className="text-xs text-[#778170]">Pick one of the three films to load it above.</p>
+          <p className="text-xs text-[#778170]">
+            Pick one of the three films to load it above.
+          </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {movieGifts.map((gift, index) => {
@@ -1049,9 +1395,17 @@ function MovieGiftPage() {
                 whileTap={{ scale: 0.99 }}
                 className={`flex min-h-24 flex-col justify-between border p-4 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[#aa9258] focus:ring-offset-2 ${isSelected ? "border-[#aa9258] bg-[#e8ece2] shadow-sm" : "border-[#ddd6c3] bg-[#f8f7ef] hover:border-[#b9a66f]"}`}
               >
-                <span className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">Movie gift · 0{index + 1}</span>
-                <span className="mt-2 font-serif text-lg italic text-[#405747]">{gift.title}</span>
-                <span className={`mt-3 text-[8px] font-semibold uppercase tracking-[0.16em] ${isAvailable ? "text-[#647756]" : "text-[#968b6b]"}`}>{isAvailable ? "Ready to play" : "Add movie source"}</span>
+                <span className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#9a8450]">
+                  Movie gift · 0{index + 1}
+                </span>
+                <span className="mt-2 font-serif text-lg italic text-[#405747]">
+                  {gift.title}
+                </span>
+                <span
+                  className={`mt-3 text-[8px] font-semibold uppercase tracking-[0.16em] ${isAvailable ? "text-[#647756]" : "text-[#968b6b]"}`}
+                >
+                  {isAvailable ? "Ready to play" : "Add movie source"}
+                </span>
               </motion.button>
             );
           })}
@@ -1075,9 +1429,9 @@ function MovieGiftPage() {
             <code className="rounded bg-[#e9ece4] px-1.5 py-0.5 text-[#59675a]">
               movieGifts[index].source
             </code>{" "}
-            in the movieGifts array above. You can also use a public, embeddable video URL.
-            Make sure the movie is licensed or otherwise available for free
-            viewing.
+            in the movieGifts array above. You can also use a public, embeddable
+            video URL. Make sure the movie is licensed or otherwise available for
+            free viewing.
           </p>
         </motion.div>
       )}
@@ -1205,6 +1559,9 @@ function EnvelopeIntro({ onOpen, reduceMotion }: EnvelopeIntroProps) {
 export default function WeddingInvitation() {
   const [activePage, setActivePage] = useState<PageId>("invitation");
   const [hasOpenedEnvelope, setHasOpenedEnvelope] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(
+    null
+  );
   const reduceMotion = useReducedMotion() ?? false;
   const activeItem =
     navItems.find((item) => item.id === activePage) ?? navItems[0];
@@ -1219,6 +1576,7 @@ export default function WeddingInvitation() {
           <InvitationPage
             reduceMotion={reduceMotion}
             onMovieClick={() => selectPage("movie")}
+            onSelectImage={setLightboxImage}
           />
         );
       case "families":
@@ -1226,161 +1584,171 @@ export default function WeddingInvitation() {
       case "entourage":
         return <EntouragePage />;
       case "details":
-        return <DetailsPage />;
+        return <DetailsPage onSelectImage={setLightboxImage} />;
       case "movie":
         return <MovieGiftPage />;
     }
   };
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {!hasOpenedEnvelope ? (
-        <EnvelopeIntro
-          key="envelope"
-          onOpen={() => setHasOpenedEnvelope(true)}
-          reduceMotion={reduceMotion}
-        />
-      ) : (
-        <motion.main
-          key="invitation"
-          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.7, ease }}
-          className="min-h-screen bg-[#e9ece4] text-[#35483a] selection:bg-[#c5b783]/40"
-        >
-          <div className="mx-auto max-w-[1600px] px-4 pb-6 pt-4 sm:px-7 sm:pt-7 lg:px-10 lg:pb-10">
-            <header className="mb-5 flex items-center justify-between border-b border-[#cfd4c7] pb-4 sm:mb-8 sm:pb-5">
-              <a
-                href="#home"
-                onClick={(event) => {
-                  event.preventDefault();
-                  selectPage("invitation");
-                }}
-                className="flex items-center gap-3"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#b4a16c] font-serif text-sm italic text-[#8e7945]">
-                  K<span className="text-[#b4a16c]">&amp;</span>T
-                </span>
-                <span className="font-serif text-lg italic text-[#405747] sm:text-xl">
-                  Kent &amp; Toni Marie
-                </span>
-              </a>
-              <p className="hidden text-[9px] font-medium uppercase tracking-[0.23em] text-[#828a79] sm:block">
-                December 29, 2026 <span className="mx-2 text-[#ae985e]">·</span>{" "}
-                Silay City
-              </p>
-              <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#8b7a4d] sm:hidden">
-                29 · 12 · 26
-              </span>
-            </header>
-
-            <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[290px_minmax(0,1fr)]">
-              <aside className="lg:sticky lg:top-8 lg:flex lg:h-[calc(100vh-64px)] lg:min-h-155 lg:flex-col lg:justify-between">
-                <div className="hidden border border-[#d6d7ca] bg-[#f3f3eb] p-7 lg:block xl:p-8">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-[#9a8450]">
-                    You are invited
-                  </p>
-                  <h2 className="mt-5 font-serif text-4xl italic leading-[1.1] text-[#405747]">
-                    A day for
-                    <br />
-                    our forever.
-                  </h2>
-                  <p className="mt-5 text-sm leading-6 text-[#778170]">
-                    Join us as we celebrate love, family, and the beginning of
-                    our married life.
-                  </p>
-                  <Rule className="my-7" />
-                  <p className="font-serif text-base italic text-[#65735e]">
-                    Jusol - Laurista Nuptials
-                  </p>
-                  <p className="mt-2 text-[9px] uppercase tracking-[0.19em] text-[#92917d]">
-                    Tuesday · December 29, 2026
-                  </p>
-                </div>
-                <nav
-                  aria-label="Invitation sections"
-                  className="grid grid-cols-5 border border-[#d6d7ca] bg-[#f3f3eb] p-1 lg:mt-4 lg:grid-cols-1 lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0"
+    <>
+      <AnimatePresence mode="wait" initial={false}>
+        {!hasOpenedEnvelope ? (
+          <EnvelopeIntro
+            key="envelope"
+            onOpen={() => setHasOpenedEnvelope(true)}
+            reduceMotion={reduceMotion}
+          />
+        ) : (
+          <motion.main
+            key="invitation"
+            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.7, ease }}
+            className="min-h-screen bg-[#e9ece4] text-[#35483a] selection:bg-[#c5b783]/40"
+          >
+            <div className="mx-auto max-w-[1600px] px-4 pb-6 pt-4 sm:px-7 sm:pt-7 lg:px-10 lg:pb-10">
+              <header className="mb-5 flex items-center justify-between border-b border-[#cfd4c7] pb-4 sm:mb-8 sm:pb-5">
+                <a
+                  href="#home"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectPage("invitation");
+                  }}
+                  className="flex items-center gap-3"
                 >
-                  {navItems.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => selectPage(item.id)}
-                      aria-current={activePage === item.id ? "page" : undefined}
-                      className={`relative flex min-h-14.5 items-center gap-4 px-2 text-left transition-colors sm:px-4 lg:min-h-19 lg:border-b lg:border-[#d5d6c9] ${activePage === item.id ? "text-[#405747]" : "text-[#8b9283] hover:text-[#53664f]"}`}
-                    >
-                      {activePage === item.id && (
-                        <motion.span
-                          layoutId="nav-indicator"
-                          className="absolute inset-x-1 bottom-0 h-0.5 bg-[#aa9258] lg:inset-y-4 lg:inset-x-0 lg:h-auto lg:w-0.5"
-                          transition={{
-                            type: "spring",
-                            stiffness: 400,
-                            damping: 35,
-                          }}
-                        />
-                      )}
-                      <span
-                        className={`hidden font-serif text-lg italic sm:block lg:text-xl ${activePage === item.id ? "text-[#a18a53]" : ""}`}
-                      >
-                        {item.number}
-                      </span>
-                      <span className="min-w-0 flex-1 text-center text-[9px] font-medium sm:text-left sm:text-xs lg:text-left">
-                        <span className="block truncate">{item.label}</span>
-                        <span className="mt-1 hidden text-[10px] font-normal text-[#939786] lg:block">
-                          {item.note}
-                        </span>
-                      </span>
-                      <span className="hidden text-[#a18a53] lg:block">
-                        {activePage === item.id ? "↗" : ""}
-                      </span>
-                    </button>
-                  ))}
-                </nav>
-                <div className="hidden px-2 text-[9px] uppercase leading-5 tracking-[0.16em] text-[#939786] lg:block">
-                  Made with love
-                  <br />
-                  <span className="text-[#a18a53]">&amp;</span> shared with you
-                </div>
-              </aside>
-
-              <section className="relative h-auto min-h-162.5 max-h-none overflow-visible border border-[#d6d7ca] bg-[#f7f7ef] px-5 py-8 sm:px-9 sm:py-10 lg:min-h-[calc(100vh-64px)] lg:px-10 lg:py-12 xl:px-14 xl:py-14">
-                <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-[radial-linear(circle,rgba(198,192,158,0.15),transparent_70%)]" />
-                <div className="relative z-10 mb-8 flex items-center justify-between border-b border-[#e1dece] pb-4">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#9a8450]">
-                    {activeItem.number}{" "}
-                    <span className="mx-2 text-[#c4b78d]">/</span>{" "}
-                    {activeItem.note}
-                  </p>
-                  <p className="hidden text-[9px] uppercase tracking-[0.18em] text-[#939786] sm:block">
-                    Kent &amp; Toni Marie
-                  </p>
-                </div>
-                <div className="relative z-10">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                      key={activePage}
-                      variants={pageVariants}
-                      initial={reduceMotion ? false : "initial"}
-                      animate="animate"
-                      exit={reduceMotion ? undefined : "exit"}
-                    >
-                      {content()}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-                <footer className="relative z-10 mt-12 flex items-center justify-between border-t border-[#e1dece] pt-4 text-[9px] uppercase tracking-[0.16em] text-[#929585]">
-                  <span>Jusol - Laurista Nuptials</span>
-                  <span>
-                    {activeItem.number}{" "}
-                    <span className="text-[#b49b60]">·</span> 05
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#b4a16c] font-serif text-sm italic text-[#8e7945]">
+                    K<span className="text-[#b4a16c]">&amp;</span>T
                   </span>
-                </footer>
-              </section>
+                  <span className="font-serif text-lg italic text-[#405747] sm:text-xl">
+                    Kent &amp; Toni Marie
+                  </span>
+                </a>
+                <p className="hidden text-[9px] font-medium uppercase tracking-[0.23em] text-[#828a79] sm:block">
+                  December 29, 2026{" "}
+                  <span className="mx-2 text-[#ae985e]">·</span> Silay City
+                </p>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#8b7a4d] sm:hidden">
+                  29 · 12 · 26
+                </span>
+              </header>
+
+              <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[290px_minmax(0,1fr)]">
+                <aside className="lg:sticky lg:top-8 lg:flex lg:h-[calc(100vh-64px)] lg:min-h-155 lg:flex-col lg:justify-between">
+                  <div className="hidden border border-[#d6d7ca] bg-[#f3f3eb] p-7 lg:block xl:p-8">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-[#9a8450]">
+                      You are invited
+                    </p>
+                    <h2 className="mt-5 font-serif text-4xl italic leading-[1.1] text-[#405747]">
+                      A day for
+                      <br />
+                      our forever.
+                    </h2>
+                    <p className="mt-5 text-sm leading-6 text-[#778170]">
+                      Join us as we celebrate love, family, and the beginning
+                      of our married life.
+                    </p>
+                    <Rule className="my-7" />
+                    <p className="font-serif text-base italic text-[#65735e]">
+                      Jusol - Laurista Nuptials
+                    </p>
+                    <p className="mt-2 text-[9px] uppercase tracking-[0.19em] text-[#92917d]">
+                      Tuesday · December 29, 2026
+                    </p>
+                  </div>
+                  <nav
+                    aria-label="Invitation sections"
+                    className="grid grid-cols-5 border border-[#d6d7ca] bg-[#f3f3eb] p-1 lg:mt-4 lg:grid-cols-1 lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0"
+                  >
+                    {navItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectPage(item.id)}
+                        aria-current={
+                          activePage === item.id ? "page" : undefined
+                        }
+                        className={`relative flex min-h-14.5 items-center gap-4 px-2 text-left transition-colors sm:px-4 lg:min-h-19 lg:border-b lg:border-[#d5d6c9] ${activePage === item.id ? "text-[#405747]" : "text-[#8b9283] hover:text-[#53664f]"}`}
+                      >
+                        {activePage === item.id && (
+                          <motion.span
+                            layoutId="nav-indicator"
+                            className="absolute inset-x-1 bottom-0 h-0.5 bg-[#aa9258] lg:inset-y-4 lg:inset-x-0 lg:h-auto lg:w-0.5"
+                            transition={{
+                              type: "spring",
+                              stiffness: 400,
+                              damping: 35,
+                            }}
+                          />
+                        )}
+                        <span
+                          className={`hidden font-serif text-lg italic sm:block lg:text-xl ${activePage === item.id ? "text-[#a18a53]" : ""}`}
+                        >
+                          {item.number}
+                        </span>
+                        <span className="min-w-0 flex-1 text-center text-[9px] font-medium sm:text-left sm:text-xs lg:text-left">
+                          <span className="block truncate">{item.label}</span>
+                          <span className="mt-1 hidden text-[10px] font-normal text-[#939786] lg:block">
+                            {item.note}
+                          </span>
+                        </span>
+                        <span className="hidden text-[#a18a53] lg:block">
+                          {activePage === item.id ? "↗" : ""}
+                        </span>
+                      </button>
+                    ))}
+                  </nav>
+                  <div className="hidden px-2 text-[9px] uppercase leading-5 tracking-[0.16em] text-[#939786] lg:block">
+                    Made with love
+                    <br />
+                    <span className="text-[#a18a53]">&amp;</span> shared with
+                    you
+                  </div>
+                </aside>
+
+                <section className="relative h-auto min-h-162.5 max-h-none overflow-visible border border-[#d6d7ca] bg-[#f7f7ef] px-5 py-8 sm:px-9 sm:py-10 lg:min-h-[calc(100vh-64px)] lg:px-10 lg:py-12 xl:px-14 xl:py-14">
+                  <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-[radial-linear(circle,rgba(198,192,158,0.15),transparent_70%)]" />
+                  <div className="relative z-10 mb-8 flex items-center justify-between border-b border-[#e1dece] pb-4">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#9a8450]">
+                      {activeItem.number}{" "}
+                      <span className="mx-2 text-[#c4b78d]">/</span>{" "}
+                      {activeItem.note}
+                    </p>
+                    <p className="hidden text-[9px] uppercase tracking-[0.18em] text-[#939786] sm:block">
+                      Kent &amp; Toni Marie
+                    </p>
+                  </div>
+                  <div className="relative z-10">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={activePage}
+                        variants={pageVariants}
+                        initial={reduceMotion ? false : "initial"}
+                        animate="animate"
+                        exit={reduceMotion ? undefined : "exit"}
+                      >
+                        {content()}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+                  <footer className="relative z-10 mt-12 flex items-center justify-between border-t border-[#e1dece] pt-4 text-[9px] uppercase tracking-[0.16em] text-[#929585]">
+                    <span>Jusol - Laurista Nuptials</span>
+                    <span>
+                      {activeItem.number}{" "}
+                      <span className="text-[#b49b60]">·</span> 05
+                    </span>
+                  </footer>
+                </section>
+              </div>
             </div>
-          </div>
-        </motion.main>
-      )}
-    </AnimatePresence>
+          </motion.main>
+        )}
+      </AnimatePresence>
+
+      <ImageLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
+    </>
   );
 }
